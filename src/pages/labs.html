@@ -9,11 +9,11 @@
 <body>
   <header class="bar">
     <strong>LabBookingBg</strong>
-    <span><span id="who" class="muted"></span> <button id="signout" type="button" class="secondary">Sign out</button></span>
+    <span><a id="admin-link" href="/admin" hidden>Admin</a> <span id="who" class="muted"></span> <button id="signout" type="button" class="secondary">Sign out</button></span>
   </header>
   <main>
     <h1>Labs</h1>
-        <section class="card assistant" aria-labelledby="assistant-title">
+      <section id="assistant" class="card assistant" aria-labelledby="assistant-title" hidden>
       <h2 id="assistant-title">Find me a slot</h2>
       <form id="assistant-form">
         <label for="assistant-request">Describe when you need a lab</label>
@@ -23,9 +23,13 @@
       <div id="assistant-result" aria-live="polite"></div>
     </section>
     <div id="notice" aria-live="polite"></div>
-    <section class="mine" aria-labelledby="mine-title">
+    <section id="mine-section" class="mine" aria-labelledby="mine-title" hidden>
       <h2 id="mine-title">My bookings</h2>
       <div id="mine"></div>
+    </section>
+    <section id="joined-section" class="mine" aria-labelledby="joined-title" hidden>
+      <h2 id="joined-title">My labs</h2>
+      <div id="joined"></div>
     </section>
     <div class="toolbar">
       <div>

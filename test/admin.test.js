@@ -361,3 +361,19 @@ describe('AC-26 only an admin manages hosts and users', () => {
     expect(await rowCounts(db)).toEqual(before);
   });
 });
+
+// ---- The admin page -----------------------------------------------------------------
+
+describe('AC-26 the admin page is only for admins', () => {
+  it('AC-26 /admin sends a visitor to /signin, answers 403 to a host or a user, and opens for an admin', async () => {
+    const guest = await request(app).get('/admin').expect(302);
+    expect(guest.headers.location).toBe('/signin');
+    for (const [email, role] of [['host@tu-sofia.bg', 'host'], ['ana@tu-sofia.bg', 'user']]) {
+      const refused = await (await signedIn(email, role)).get('/admin').expect(403);
+      expect(refused.text).toBe('Only an admin can open this page.');
+    }
+    const admin = await signedIn('admin@tu-sofia.bg', 'admin');
+    const page = await admin.get('/admin').expect(200);
+    expect(page.text).toContain('<title>Admin · LabBookingBg</title>');
+  });
+});

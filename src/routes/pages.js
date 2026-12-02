@@ -16,6 +16,17 @@ function pageRoutes() {
   });
 
   router.get('/labs', (req, res) => (req.user ? res.sendFile(page('labs.html')) : res.redirect('/signin')));
+  // AC-26: the admin page. It holds no data itself: everything on it comes from the admin
+  // API, where the services check the role again on every request.
+  router.get('/admin', (req, res) => {
+    if (!req.user) return res.redirect('/signin');
+    if (req.user.role !== 'admin') return res.status(403).type('text').send('Only an admin can open this page.');
+    return res.sendFile(page('admin.html'));
+  });
+
+  // AC-32: one booked lab, with its seats and the people in it. The page asks
+  // GET /api/bookings/:id, which decides who may see it.
+  router.get('/bookings/:id', (req, res) => (req.user ? res.sendFile(page('booking.html')) : res.redirect('/signin')));
   return router;
 }
 

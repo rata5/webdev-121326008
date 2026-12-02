@@ -70,3 +70,39 @@ a { color: var(--accent); }
 .link-button.secondary { background: transparent; color: var(--accent); }
 .or { margin: var(--space-3) 0 0; }
 .actions { margin-top: var(--space-4); }
+
+/* The admin page, and the links in the header bar */
+.bar a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); }
+.bar a[hidden] { display: none; }
+.admin-section { margin-bottom: var(--space-4); }
+.admin-form { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: end; }
+.admin-form > div { flex: 1 1 180px; }
+.admin-form label { margin-top: 0; }
+.admin-list { list-style: none; padding: 0; margin: var(--space-3) 0 0; display: grid; gap: var(--space-2); }
+.admin-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center;
+  border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-2) var(--space-3); }
+.admin-row .grow { flex: 1 1 220px; }
+.seats { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.seats label { margin: 0; }
+.seats input { width: 80px; }
+.seats button { white-space: nowrap; }
+/* Hosts and users: "My labs", the seats of a lab, and roles on the admin page */
+[hidden] { display: none !important; } /* hidden stays hidden, whatever display a class gives it */
+.booking a { display: inline-flex; align-items: center; min-height: 44px; }
+.booking-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.lab-section { margin-bottom: var(--space-4); }
+.seat-map { list-style: none; padding: 0; margin: var(--space-3) 0 0; display: grid; gap: var(--space-2);
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+.seat { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%;
+  min-height: 56px; padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius); font-size: var(--text-sm); }
+.seat strong { font-size: var(--text-md); }
+.seat.free { background: var(--free-bg); color: var(--free-text); }
+button.seat.free { border-color: var(--free-text); }
+.seat.taken { background: var(--taken-bg); color: var(--taken-text); }
+.seat.yours { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+select { width: 100%; min-height: 44px; padding: var(--space-2); font: inherit; color: inherit; background: var(--bg);
+  border: 1px solid var(--border); border-radius: var(--radius); }
+.role { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.role label { margin: 0; }
+.role select { width: auto; }
+.role button { white-space: nowrap; }

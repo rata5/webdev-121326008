@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin · LabBookingBg</title>
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <header class="bar">
+    <strong>LabBookingBg</strong>
+    <span><a href="/labs">Lab list</a> <span id="who" class="muted"></span> <button id="signout" type="button" class="secondary">Sign out</button></span>
+  </header>
+  <main>
+    <h1>Admin</h1>
+    <div id="notice" aria-live="polite"></div>
+
+    <section class="card admin-section" aria-labelledby="labs-title">
+      <h2 id="labs-title">Labs</h2>
+      <form id="lab-form" class="admin-form" novalidate>
+        <div>
+          <label for="lab-name">Name</label>
+          <input id="lab-name" maxlength="60" required>
+        </div>
+        <div>
+          <label for="lab-room">Room</label>
+          <input id="lab-room" maxlength="20" required>
+        </div>
+        <div>
+          <label for="lab-seats">Seats</label>
+          <input id="lab-seats" type="number" min="1" max="500" required>
+        </div>
+        <button id="lab-add" type="submit">Add lab</button>
+      </form>
+      <div id="labs-status" aria-live="polite"></div>
+      <ul id="lab-list" class="admin-list" aria-label="Labs"></ul>
+    </section>
+
+    <section class="card admin-section" aria-labelledby="people-title">
+      <h2 id="people-title">Hosts and users</h2>
+      <form id="user-form" class="admin-form" novalidate>
+        <div>
+          <label for="user-email">Email</label>
+          <input id="user-email" type="email" autocomplete="off" required>
+        </div>
+        <div>
+          <label for="user-role">Role</label>
+          <select id="user-role">
+            <option value="user">User: picks a seat in a lab</option>
+            <option value="host">Host: books labs and adds users</option>
+          </select>
+        </div>
+        <button id="user-add" type="submit">Add</button>
+      </form>
+      <p class="muted">The person you add signs in with Google, using this address. Admins are set in the database.</p>
+      <div id="users-status" aria-live="polite"></div>
+      <ul id="user-list" class="admin-list" aria-label="Hosts and users"></ul>
+    </section>
+  </main>
+  <script src="/assets/admin.js"></script>
+</body>
+</html>

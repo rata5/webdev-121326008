@@ -1,7 +1,9 @@
-// The lab list: every lab with its free and taken slots on the chosen date, a Book button
-// on each free slot, and "My bookings" with a Cancel button on each of the user's bookings.
+// The lab list: every lab with its free and taken slots on the chosen date. A host also gets a
+// Book button on each free slot and "My bookings", each with its people and seats and a Cancel
+// button; a user gets "My labs", the labs a host added them to, each with a link to pick a seat.
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
+let role = null; // 'user', 'host' or 'admin', from /api/auth/me
 
 function today() {
   const d = new Date();
@@ -68,7 +70,7 @@ function render({ date, open, labs }) {
       for (const slot of lab.slots) {
         const state = slot.past ? 'Past' : slot.free ? 'Free' : 'Taken';
         const item = el('li', { className: `slot ${state.toLowerCase()}` }, `${slot.label} ${state}`);
-        if (state === 'Free') {
+        if (state === 'Free' && role === 'host') { // only a host books (AC-27)
           const button = el('button', { type: 'button', className: 'book' }, 'Book');
           button.setAttribute('aria-label', `Book ${lab.name}, ${slot.label}`);
           button.addEventListener('click', () => book(button, { labId: lab.id, labName: lab.name, date, hour: slot.hour, label: slot.label }));
@@ -121,10 +123,41 @@ async function loadMine() {
     const button = el('button', { type: 'button', className: 'secondary' }, 'Cancel');
     button.setAttribute('aria-label', `Cancel ${booking.lab_name}, ${when}`);
     button.addEventListener('click', () => cancel(button, booking, when));
-    item.append(el('span', {}, `${booking.lab_name} · Room ${booking.room} · ${when}`), button);
+    const people = el('a', { href: `/bookings/${booking.id}` }, 'People and seats');
+    people.setAttribute('aria-label', `People and seats: ${booking.lab_name}, ${when}`);
+    const actions = el('span', { className: 'booking-actions' });
+    actions.append(people, button);
+    item.append(el('span', {}, `${booking.lab_name} · Room ${booking.room} · ${when}`), actions);
     list.append(item);
   }
   $('mine').replaceChildren(list);
+}
+
+// "My labs": the labs a host added this user to, soonest first, each with the user's seat.
+async function loadJoined() {
+  $('joined').replaceChildren(el('p', { className: 'muted' }, 'Loading your labs…'));
+  const { status, body } = await call('GET', '/api/bookings/joined');
+  if (status === 401) return;
+  if (status !== 200) {
+    const retry = el('button', { type: 'button', className: 'secondary' }, 'Try again');
+    retry.addEventListener('click', loadJoined);
+    return $('joined').replaceChildren(el('div', { className: 'message error', role: 'alert' }, body.error ?? 'Could not load your labs.'), retry);
+  }
+  if (body.bookings.length === 0) {
+    return $('joined').replaceChildren(el('p', {}, 'No labs yet. When a host adds you to a lab, it shows up here and you can pick your seat.'));
+  }
+  const list = el('ul', { className: 'bookings' });
+  for (const booking of body.bookings) {
+    const when = `${day(booking.date)}, ${pad(booking.start_hour)}:00–${pad(booking.start_hour + 1)}:00`;
+    const seat = booking.seat === null ? 'No seat yet' : `Seat ${booking.seat}`;
+    const action = booking.seat === null ? 'Pick a seat' : 'Change seat';
+    const link = el('a', { href: `/bookings/${booking.id}` }, action);
+    link.setAttribute('aria-label', `${action}: ${booking.lab_name}, ${when}`);
+    const item = el('li', { className: 'booking' });
+    item.append(el('span', {}, `${booking.lab_name} · Room ${booking.room} · ${when} · Host ${booking.host_email} · ${seat}`), link);
+    list.append(item);
+  }
+  $('joined').replaceChildren(list);
 }
 
 async function cancel(button, booking, when) {
@@ -181,6 +214,28 @@ $('signout').addEventListener('click', async () => {
   await fetch('/api/auth/signout', { method: 'POST' });
   window.location.assign('/signin');
 });
-fetch('/api/auth/me').then((r) => (r.ok ? r.json() : null)).then((b) => { if (b) $('who').textContent = b.user.email; });
-load();
-loadMine();
+
+// The page depends on the role: a host books and sees "My bookings", a user sees "My labs",
+// and an admin gets a link to the admin page. The server checks the role again on every
+// request, so showing or hiding a part here only keeps the page clear.
+async function start() {
+  $('status').replaceChildren(el('p', { className: 'muted' }, 'Loading labs…'));
+  const { status, body } = await call('GET', '/api/auth/me');
+  if (status === 401) return;
+  if (status !== 200) {
+    const retry = el('button', { type: 'button', className: 'secondary' }, 'Try again');
+    retry.addEventListener('click', start);
+    return $('status').replaceChildren(el('div', { className: 'message error', role: 'alert' }, body.error ?? 'Could not load your account. Please try again.'), retry);
+  }
+  role = body.user.role;
+  $('who').textContent = body.user.email;
+  $('admin-link').hidden = role !== 'admin';
+  $('assistant').hidden = role !== 'host';
+  $('mine-section').hidden = role !== 'host';
+  $('joined-section').hidden = role !== 'user';
+  load();
+  if (role === 'host') loadMine();
+  if (role === 'user') loadJoined();
+}
+
+start();

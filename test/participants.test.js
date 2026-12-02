@@ -374,3 +374,16 @@ describe('AC-32 the lab page shows the seats', () => {
     expect((await host.get(`/api/bookings/${id}`).expect(200)).body.started).toBe(true);
   });
 });
+
+// ---- The lab page in the browser ----------------------------------------------------
+
+describe('AC-32 the lab page', () => {
+  it('AC-32 /bookings/:id sends a visitor to /signin and opens for anyone signed in', async () => {
+    const id = await booked();
+    const guest = await request(app).get(`/bookings/${id}`).expect(302);
+    expect(guest.headers.location).toBe('/signin');
+    const cara = await signedIn('cara@tu-sofia.bg');
+    const page = await cara.get(`/bookings/${id}`).expect(200);
+    expect(page.text).toContain('<title>Lab · LabBookingBg</title>');
+  });
+});
