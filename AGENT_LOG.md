@@ -29,6 +29,3 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
   2. Migration: I apply it to an empty database before committing.
   3. Each build step: npm test, then I read git diff --staged and commit.
 - Kept: the criteria, the plan review, the always-ask list, every commit, what the failure tests assert, the architecture note.
-- Changed in review:
-- Went wrong:
-- Changed by hand:

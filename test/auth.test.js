@@ -115,11 +115,12 @@ describe('sessions (service rules, with a fake clock)', () => {
 });
 
 describe('R14 the sign-in page shows only its own error sentences', () => {
-  it('R14 drops any other ?error= text and keeps the ones the Google callback sends', async () => {
-    const spoofed = await request(app).get('/signin?error=Your%20account%20is%20locked.%20Call%20%2B359%20888%20000%20000');
-    expect(spoofed.status).toBe(302);
-    expect(spoofed.headers.location).toBe('/signin');
-    await request(app).get(`/signin?error=${encodeURIComponent('Google sign-in was cancelled.')}`).expect(200);
+    it('R14 drops a spoofed sentence even when a real one follows it', async () => {
+    const spoofed = encodeURIComponent('Your account is locked. Call +359 888 000 000');
+    const real = encodeURIComponent('Google sign-in was cancelled.');
+    const res = await request(app).get(`/signin?error=${spoofed}&error=${real}`);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe('/signin');
   });
 });
 

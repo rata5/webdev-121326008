@@ -1,5 +1,9 @@
 # Readiness report: LabBookingBg
 
+for testing purposes:
+URL=https://webdev-121326008.onrender.com
+read -s -p "Password: " PW; echo
+
 ## 1. Live URL and how to verify it
 - Live site: https://webdev-121326008.onrender.com
 - Sign in: https://webdev-121326008.onrender.com/signin. The site's main address sends you here too.
@@ -355,16 +359,61 @@ set-cookie: lb_google_state=; Path=/api/auth/google; Expires=Thu, 01 Jan 1970 00
 result:
 [false, 200]
 
-curl -s -o /dev/null -D - -H 'Content-Type: application/json' -d "{\"email\":\"stefanrusev02@gmail.com\",\"password\":\"$PW\"}" $URL/api/auth/signin | grep -i set-cook
-ie
+curl -s -o /dev/null -D - -H 'Content-Type: application/json' -d "{\"email\":\"stefanrusev02@gmail.com\",\"password\":\"$PW\"}" $URL/api/auth/signin | grep -i set-cookie
+result:
+set-cookie: lb_session=fda1f98888f381b24a5ae329d500db92b29bfce8fbc006b31dd1a94d4944f2fe.310100f3c9c6696ae4bf051dad0b858096b6fe65e14d12aa2ae01ee2cb633e1a; Max-Age=604800; Path=/; Expires=Mon, 30 Nov 2026 21:57:57 GMT; HttpOnly; Secure; SameSite=Lax
 
+SameSite=Lax: in https://example.com/ in Console
+fetch('https://webdev-121326008.onrender.com/api/bookings', { method: 'POST', mode: 'no-cors', credentials: 'include', body: '{}' })
+result:
+VM29:1  POST https://webdev-121326008.onrender.com/api/bookings 401 (Unauthorized)
 
+- token.signature and a changed cookie
+application - cookies - lb_session: changed the last char in the value. Reloading redirects to sign in page.
+npx vitest run test/slice1.test.js --reporter=verbose | grep forged
+result:
+✓ test/slice1.test.js > AC-12 a guest is sent to sign in > AC-12 a forged session cookie is treated as a guest 55ms
 
+- 32 random bytes, only the hash stored
+in Neon - SQL Editor
+SELECT token_hash FROM sessions ORDER BY expires_at DESC LIMIT 1;
+result:
+1	787d9c98309ce328a286d8239fe828d0342db74ac043a47e61914e961f080794
+then
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_my_bookings","arguments":{}}}' | MCP_TOKEN=787d9c98309ce328a286d8239fe828d0342db74ac043a47e61914e961f080794 npm run --silent mcp
+result:
+got: {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_my_bookings","arguments":{}}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"MCP_TOKEN is missing or has expired: sign in on the website and copy a fresh session token into MCP_TOKEN."}],"isError":true}}
 
+- Passwords as bcrypt hashes
+in Neon - SQL Editor
+SELECT left(password_hash, 7) FROM users WHERE password_hash IS NOT NULL LIMIT 3;
+result:
+1	$2b$10$
 
+- "Wrong email or password" in every case
+for (const email of ['nobody-here@example.com', 'YOUR-EMAIL']) {
+  const r = await fetch('/api/auth/signin', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'definitely-wrong' }) });
+  console.log(email, r.status, await r.text());
+}
+result:
+VM38:2  POST https://infamous-seance-jjjw76x6qgp2pq97-3000.app.github.dev/api/auth/signin 401 (Unauthorized)
+VM38:3 nobody-here@example.com 401
+VM38:2  POST https://infamous-seance-jjjw76x6qgp2pq97-3000.app.github.dev/api/auth/signin 401 (Unauthorized)
+VM38:3 YOUR-EMAIL 401
 
+- $1 parameters
+grep -n '\${' src/data/*.js
+result:
+src/data/bookings.js:29:      (await db.one(`SELECT COUNT(*)::int AS n FROM bookings b WHERE b.user_id = $1 AND ${UPCOMING}`, [userId, today, hour])).n,
+src/data/bookings.js:34:                WHERE b.user_id = $1 AND ${UPCOMING}
+src/data/db.js:44:    await db.exec(`${sql}\n;\nINSERT INTO schema_migrations (name) VALUES ('${file.replace(/'/g, "''")}');`);
+none of them carries user input
 
-
+- X-Powered-By off
+(await fetch('/health')).headers.get('x-powered-by')
+result:
+null
 
 ## 7. Known gaps, ranked by risk
 - Security:
@@ -386,6 +435,86 @@ No favicon. The browser's automatic /favicon.ico request goes through the sessio
 Expired sessions that are never used again stay in the sessions table forever. They're deleted only on sign-out or when someone uses them; nothing cleans up the rest.
 
 # how I checked:
+- "Nothing limits repeated wrong passwords"
+const codes = [];
+for (let i = 0; i < 20; i++) {
+  const r = await fetch('/api/auth/signin', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'YOUR-EMAIL', password: 'wrong-' + i }) });
+  codes.push(r.status);
+}
+console.log(codes.join(' '));
+result:
+VM28:3  POST https://infamous-seance-jjjw76x6qgp2pq97-3000.app.github.dev/api/auth/signin 401 (Unauthorized)
+20 times and no 429
+
+- "Only bcrypt makes each guess a little slow"
+async function signinTime(email, n = 5) { const o = []; for (let i = 0; i < n; i++) { const t = performance.now(); await fetch('/api/auth/signin', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'definitely-wrong' }) }); o.push(Math.round(performance.now() - t)); } return o; }
+console.log('unknown email', await signinTime('nobody-here@example.com'));
+console.log('your email   ', await signinTime('YOUR-EMAIL'));
+result:
+VM32:1  POST https://infamous-seance-jjjw76x6qgp2pq97-3000.app.github.dev/api/auth/signin 401 (Unauthorized)
+VM32:1  POST https://infamous-seance-jjjw76x6qgp2pq97-3000.app.github.dev/api/auth/signin 401 (Unauthorized)
+VM32:1  POST https://infamous-seance-jjjw76x6qgp2pq97-3000.app.github.dev/api/auth/signin 401 (Unauthorized)
+VM32:1  POST https://infamous-seance-jjjw76x6qgp2pq97-3000.app.github.dev/api/auth/signin 401 (Unauthorized)
+VM32:1  POST https://infamous-seance-jjjw76x6qgp2pq97-3000.app.github.dev/api/auth/signin 401 (Unauthorized)
+unknown email: [142, 155, 122, 158, 132]
+
+- "POST /api/auth/signup has no limit either"
+grep -rn -i -E "rate.?limit|express-rate|lockout" src package.json
+result:
+src/model/client.js:3:// Every failure is an Error with .reason: 'no_key', 'timeout', 'rate_limited' or 'down'.
+src/model/client.js:27:      if (res.status === 429) throw failure('rate_limited', 'The provider is rate-limiting this key');
+
+- "No extra security headers … no helmet"
+const h = (await fetch('/labs')).headers;
+console.table(['content-security-policy', 'x-frame-options', 'x-content-type-options', 'referrer-policy', 'strict-transport-security'].map((n) => [n, h.get(n)]));
+result:
+(index)          0                                   1
+  0	    'content-security-policy'	                  null
+  1	    'x-frame-options'	                          null
+  2	    'x-content-type-options'	                'nosniff'
+  3	    'referrer-policy'	                      'same-origin'
+  4	    'strict-transport-security'	      'max-age=31536000; includeSubDomains'
+
+- "MCP_TOKEN is a full session"
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"book_slot","arguments":{"labId":1,"date":"2026-11-25","hour":17}}}' | npm run --silent mcp
+result:
+got: {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"book_slot","arguments":{"labId":1,"date":"2026-11-25","hour":17}}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"MCP_TOKEN is missing or has expired: sign in on the website and copy a fresh session token into MCP_TOKEN."}],"isError":true}}
+
+- "Database down means a bare JSON line on pages"
+curl -s -b /tmp/local.txt localhost:3000/labs
+result:
+{"error":"Something went wrong. Please try again."}
+
+- "The database pool has no error listener … crashes the process"
+grep -n "on('error'" src/data/db.js
+result:
+nothing is printed
+
+- "The free instance sleeps … 50 seconds or more"
+curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' $URL/health
+result:
+using the command for the first time takes several seconds more than the second time
+
+- "No limit on Find me a slot"
+const out = [];
+for (let i = 0; i < 10; i++) {
+  const r = await fetch('/api/assistant/suggest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request: 'any lab', date: '2026-11-25' }) });
+  out.push(`${r.status} ${(await r.json()).source}`);
+}
+console.log(out.join(' · '));
+result:
+200 fallback · 200 fallback · 200 fallback · 200 fallback · 200 fallback · 200 fallback · 200 fallback · 200 fallback · 200 fallback · 200 fallback
+
+- "No favicon … 2 queries to get a 404"
+[document.querySelector('link[rel~="icon"]'), (await fetch('/favicon.ico')).status]
+result:
+VM46:1  GET https://infamous-seance-jjjw76x6qgp2pq97-3000.app.github.dev/favicon.ico 404 (Not Found)
+
+- "Expired sessions … stay in the sessions table forever"
+SELECT count(*) AS expired FROM sessions WHERE expires_at < extract(epoch FROM now()) * 1000;
+result:
+0 //the sessions are not older than 7 days, so the result is 0
 
 ## 8. Model feature
 - What leaves the app:
@@ -405,6 +534,89 @@ MODEL_NAME is gemini-2.5-flash. The code asks for a JSON answer at temperature 0
 
 # how I checked:
 
+- Destination, HTTPS and the key header.
+GEMINI_API_KEY=test-key node --env-file-if-exists=.env - <<'EOF'
+const { createModelClient } = require('./src/model/client');
+globalThis.fetch = async (url, init) => {
+  console.log('URL:', url);
+  console.log('headers:', Object.keys(init.headers).join(', '));
+  console.log('body:', init.body);
+  throw new Error('stopped before sending');
+};
+createModelClient().complete('hello').catch((e) => console.log('result:', e.reason));
+EOF
+result:
+URL: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent
+headers: Content-Type, x-goog-api-key
+body: {"contents":[{"role":"user","parts":[{"text":"hello"}]}],"generationConfig":{"responseMimeType":"application/json","temperature":0.2}}
+result: down
+The fake key means the real key isn't used or printed.
+
+- What's in the prompt, and what isn't.
+node --env-file-if-exists=.env - > /tmp/prompt.txt <<'EOF'
+const { openDatabase } = require('./src/data/db');
+const { createServices } = require('./src/services');
+(async () => {
+  let prompt = '';
+  const modelClient = { complete: async (text) => { prompt = text; return '{"suggestions":[]}'; } };
+  const { assistant } = createServices({ db: openDatabase(process.env.DATABASE_URL), modelClient });
+  await assistant.findSlots({ request: 'a lab with 20 seats on Wednesday afternoon', date: '2026-11-25' });
+  console.log(prompt);
+  process.exit(0);
+})();
+EOF
+cat /tmp/prompt.txt
+grep -c "@" /tmp/prompt.txt
+grep -A8 '^Lab 1:' /tmp/prompt.txt | grep 2026-11-25
+result:
+You help a teacher book a university computer lab for a one-hour slot.
+Today is 2026-11-24 (Tuesday). These are the only free slots:
+Lab 1: "Computer Lab 1", room 1203, 24 seats
+  2026-11-25 (Wednesday): free at 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19 o'clock
+  2026-11-26 (Thursday): free at 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 o'clock
+  2026-11-27 (Friday): free at 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 o'clock
+  2026-11-30 (Monday): free at 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 o'clock
+Lab 2: "Computer Lab 2", room 1205, 20 seats
+  2026-11-25 (Wednesday): free at 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 o'clock
+  2026-11-26 (Thursday): free at 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 o'clock
+  2026-11-27 (Friday): free at 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 o'clock
+  2026-11-30 (Monday): free at 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 o'clock
+Lab 3: "Networks Lab", room 1412, 16 seats
+  2026-11-25 (Wednesday): free at 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 o'clock
+  2026-11-26 (Thursday): free at 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 o'clock
+  2026-11-27 (Friday): free at 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 o'clock
+  2026-11-30 (Monday): free at 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 o'clock
+
+The teacher asks: """a lab with 20 seats on Wednesday afternoon"""
+
+Answer with JSON only, at most 3 suggestions, best first, taken only from the free slots above:
+{"suggestions":[{"labId":1,"date":"YYYY-MM-DD","startHour":10,"reason":"one short sentence"}]}
+If nothing fits, answer {"suggestions":[]}.
+0
+  2026-11-25 (Wednesday): free at 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19 o'clock
+  2026-11-25 (Wednesday): free at 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 o'clock
+
+- What the user sees while waiting
+const realFetch = window.fetch;
+window.fetch = (url, opts) => (String(url).includes('/api/assistant/suggest') ? new Promise(() => {}) : realFetch(url, opts));
+document.querySelector('#assistant-request').value = 'a lab on Wednesday afternoon';
+document.querySelector('#assistant-go').click();
+[document.querySelector('#assistant-go').textContent, document.querySelector('#assistant-go').disabled, document.querySelector('#assistant-result').innerText]
+result:
+["Thinking…", true, "Looking for free slots…"]
+
+- Unavailable, with up to 3 slots that haven't started
+for (const date of ['2026-11-24', '2026-11-25']) {
+  const r = await (await fetch('/api/assistant/suggest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request: 'any lab', date }) })).json();
+  console.log(date, r.source, '|', r.notice, '|', r.suggestions.map((s) => `${s.labName} ${s.label}: ${s.reason}`));
+}
+result:
+2026-11-24 fallback | The assistant is unavailable right now, you can still pick a slot from the list. | []
+VM35:3 2026-11-25 fallback | The assistant is unavailable right now, you can still pick a slot from the list. |
+0:"Computer Lab 1 08:00–09:00: A free slot on the day you picked"
+1:"Computer Lab 2 08:00–09:00: A free slot on the day you picked"
+2:"Networks Lab 08:00–09:00: A free slot on the day you picked"
+
 ## 9. MCP
 - The tools:
 list_lectures and find_lecture: the course lectures from mcp-server/lectures.json. They need neither the database nor a token.
@@ -416,3 +628,94 @@ It talks over stdin and stdout and opens no network port, so nobody outside the 
 Without a valid token, the five project tools refuse with "MCP_TOKEN is missing or has expired…". Without DATABASE_URL, they refuse with "DATABASE_URL is not set…".
 
 # how I checked:
+
+- The seven tools
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | npm run --silent mcp | grep -o '"name":"[a-z_]*"'
+result:
+got: {"jsonrpc":"2.0","id":1,"method":"tools/list"}
+"name":"find_lecture"
+"name":"list_lectures"
+"name":"list_labs"
+"name":"find_free_slots"
+"name":"book_slot"
+"name":"list_my_bookings"
+"name":"cancel_booking"
+
+- "list_lectures and find_lecture … need neither the database nor a token"
+printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"find_lecture","arguments":{"number":1}}}\n' | DATABASE_URL= MCP_TOKEN= npm run --silent mcp
+printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_lectures","arguments":{}}}\n' | DATABASE_URL= MCP_TOKEN= npm run --silent mcp
+node -e "console.log(require('./mcp-server/lectures.json').length)"
+result:
+got: {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"find_lecture","arguments":{"number":1}}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Lecture 1: How models and agents work. Topics: Tokens, prediction, variance, the agent loop"}],"isError":false}}
+got: {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_lectures","arguments":{}}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"1. How models and agents work\n2. Agent anatomy and MCP\n3. Context and specs\n4. Autonomy and collaboration\n5. What the agent built, part 1\n6. What the agent built, part 2\n7. Evaluating output\n8. Testing and security of generated code\n9. Working in someone else's codebase\n10. Inference economics and project defenses"}],"isError":false}}
+10
+
+- "call the same services … as the website"
+grep -n "src/services" mcp-server/server.js
+result:
+4:const { AppError } = require('../src/services/errors');
+5:const { localNow } = require('../src/services/labs');
+44:    const { createServices } = require('../src/services');
+
+- "give the same messages"
+m book_slot '{"labId":1,"date":"2026-11-28","hour":10}'
+m book_slot '{"labId":1,"date":"2026-11-20","hour":10}'
+m book_slot '{"labId":9999,"date":"2026-11-25","hour":10}'
+m cancel_booking '{"bookingId":999999}'
+result:
+got: {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"book_slot","arguments":{"labId":1,"date":"2026-11-28","hour":10}}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"MCP_TOKEN is missing or has expired: sign in on the website and copy a fresh session token into MCP_TOKEN."}],"isError":true}}
+got: {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"book_slot","arguments":{"labId":1,"date":"2026-11-20","hour":10}}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"MCP_TOKEN is missing or has expired: sign in on the website and copy a fresh session token into MCP_TOKEN."}],"isError":true}}
+got: {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"book_slot","arguments":{"labId":9999,"date":"2026-11-25","hour":10}}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"MCP_TOKEN is missing or has expired: sign in on the website and copy a fresh session token into MCP_TOKEN."}],"isError":true}}
+got: {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cancel_booking","arguments":{"bookingId":999999}}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"MCP_TOKEN is missing or has expired: sign in on the website and copy a fresh session token into MCP_TOKEN."}],"isError":true}}
+
+- "AC-11, tested in test/mcp.test.js"
+npx vitest run test/mcp.test.js --reporter=verbose
+result;
+ ✓ test/mcp.test.js > AC-11 MCP tools use the same rules as the API > AC-11 book_slot refuses a taken slot with "This slot is already taken" and adds no row 4371ms
+ ✓ test/mcp.test.js > AC-11 MCP tools use the same rules as the API > AC-11 book_slot books a free slot for the user in MCP_TOKEN 65ms
+ ✓ test/mcp.test.js > AC-11 MCP tools use the same rules as the API > AC-11 AC-6 cancel_booking refuses a booking of another user, as the API does 37ms
+ ✓ test/mcp.test.js > AC-11 MCP tools use the same rules as the API > AC-11 list_my_bookings shows my booking and cancel_booking frees it 45ms
+ ✓ test/mcp.test.js > AC-11 MCP tools use the same rules as the API > AC-11 list_labs and find_free_slots read the same data as the lab list 48ms
+ ✓ test/mcp.test.js > AC-11 MCP tools use the same rules as the API > AC-11 without a valid MCP_TOKEN every project tool is refused and nothing changes 74ms
+
+- "npm run mcp reads both from .env"
+grep -n '"mcp"' package.json
+result:
+13:    "mcp": "node --env-file-if-exists=.env mcp-server/server.js"
+then:
+m list_my_bookings '{}'
+result:
+got: {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_my_bookings","arguments":{}}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"MCP_TOKEN is missing or has expired: sign in on the website and copy a fresh session token into MCP_TOKEN."}],"isError":true}}
+
+- "stdin and stdout … no network port"
+grep -n -E "listen\(|createServer|process\.stdin|process\.stdout" mcp-server/server.js
+result:
+164:  process.stdout.write(JSON.stringify(reply) + '\n');
+218:  const lines = readline.createInterface({ input: process.stdin });
+
+- "Without a valid token, the five project tools refuse"
+for t in 'list_labs {}' 'find_free_slots {"date":"2026-11-25"}' 'book_slot {"labId":1,"date":"2026-11-25","hour":10}' 'list_my_bookings {}' 'cancel_booking {"bookingId":1}'; do set -- $t; printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"%s","arguments":%s}}\n' "$1" "$2" | MCP_TOKEN=wrong npm run --silent mcp; done
+result:
+got: {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_labs","arguments":{}}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"MCP_TOKEN is missing or has expired: sign in on the website and copy a fresh session token into MCP_TOKEN."}],"isError":true}}
+got: {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"find_free_slots","arguments":{"date":"2026-11-25"}}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"MCP_TOKEN is missing or has expired: sign in on the website and copy a fresh session token into MCP_TOKEN."}],"isError":true}}
+got: {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"book_slot","arguments":{"labId":1,"date":"2026-11-25","hour":10}}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"MCP_TOKEN is missing or has expired: sign in on the website and copy a fresh session token into MCP_TOKEN."}],"isError":true}}
+got: {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_my_bookings","arguments":{}}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"MCP_TOKEN is missing or has expired: sign in on the website and copy a fresh session token into MCP_TOKEN."}],"isError":true}}
+got: {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cancel_booking","arguments":{"bookingId":1}}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"MCP_TOKEN is missing or has expired: sign in on the website and copy a fresh session token into MCP_TOKEN."}],"isError":true}}
+
+- "Without DATABASE_URL, they refuse"
+printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_my_bookings","arguments":{}}}\n' | DATABASE_URL= npm run --silent mcp
+result:
+got: {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_my_bookings","arguments":{}}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"DATABASE_URL is not set: add it to .env, the same as for npm start."}],"isError":true}}
