@@ -33,6 +33,22 @@ function createUserStore(db) {
        SELECT id, email, role FROM u`,
       [email, provider, providerId],
     ),
+        // Every account, for the admin page, with the ways it can sign in.
+    all: () => db.query(
+      `SELECT u.id, u.email, u.role, u.password_hash IS NOT NULL AS has_password,
+              EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.provider = 'google') AS has_google
+       FROM users u ORDER BY u.email`,
+    ),
+    // A new host or user an admin added: no password and no identity yet. Undefined when the address
+    // already has an account; ON CONFLICT lets the UNIQUE email decide, even for two at once.
+    createWithRole: (email, role) => db.one(
+      'INSERT INTO users (email, role) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING RETURNING id, email, role',
+      [email, role],
+    ),
+    setRole: (id, role) => db.one('UPDATE users SET role = $2 WHERE id = $1 RETURNING id, email, role', [id, role]),
+    // Removes one user. Their identities, sessions, bookings and places in bookings go with them:
+    // each of those tables is ON DELETE CASCADE on users (migrations 001 and 004).
+    remove: (id) => db.run('DELETE FROM users WHERE id = $1', [id]),
   };
 }
 

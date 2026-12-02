@@ -9,6 +9,7 @@ const { createAuthService } = require('./auth');
 const { createLabService } = require('./labs');
 const { createBookingService } = require('./bookings');
 const { createAssistantService } = require('./assistant');
+const { createPeopleService } = require('./people');
 const { createParticipantService } = require('./participants');
 
 function createServices({ db, now, bcryptRounds, modelClient })  {
@@ -17,8 +18,9 @@ function createServices({ db, now, bcryptRounds, modelClient })  {
   const labService = createLabService({ labs: createLabStore(db), now });
   const bookingService = createBookingService({ bookings: createBookingStore(db), now });
   const assistant = createAssistantService({ labService, client: modelClient, now });
+  const peopleService = createPeopleService({ users });
   const participantService = createParticipantService({ participants: createParticipantStore(db), users, now });
-  return { auth, labService, bookingService, assistant, participantService };
+  return { auth, labService, bookingService, assistant, peopleService, participantService };
 }
 
 module.exports = { createServices };

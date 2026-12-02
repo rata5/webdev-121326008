@@ -8,11 +8,12 @@ const { authRoutes } = require('./routes/auth');
 const { labRoutes } = require('./routes/labs');
 const { bookingRoutes } = require('./routes/bookings');
 const { assistantRoutes } = require('./routes/assistant');
+const { userRoutes } = require('./routes/users');
 const { pageRoutes } = require('./routes/pages');
 
 function createApp({ db, sessionSecret, secureCookies = false, bcryptRounds, now, modelClient = createModelClient(), google = null }) {
   const services = createServices({ db, now, bcryptRounds, modelClient });
-  const { auth, labService, bookingService, assistant, participantService } = services;
+  const { auth, labService, bookingService, assistant, peopleService, participantService } = services;
 
   const app = express();
   app.disable('x-powered-by');
@@ -34,6 +35,7 @@ function createApp({ db, sessionSecret, secureCookies = false, bcryptRounds, now
   app.use('/api/labs', labRoutes({ labService }));
   app.use('/api/bookings', bookingRoutes({ bookingService, participantService }));
   app.use('/api/assistant', assistantRoutes({ assistant }));
+  app.use('/api/users', userRoutes({ peopleService }));
   app.use('/', pageRoutes());
 
   // Nothing above answered: one line, never Express's default page.
