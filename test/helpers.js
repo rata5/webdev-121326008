@@ -34,7 +34,7 @@ export async function setup(now = () => new Date('2026-11-01T10:00:00Z'), { mode
 // Row counts of every table, to prove that a request changed nothing.
 export async function rowCounts(db) {
   const counts = {};
-  for (const table of ['users', 'identities', 'sessions', 'labs', 'bookings']) {
+  for (const table of ['users', 'identities', 'sessions', 'labs', 'bookings', 'participants']) {
     counts[table] = (await db.one(`SELECT COUNT(*)::int AS n FROM ${table}`)).n;
   }
   return counts;
