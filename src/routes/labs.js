@@ -23,6 +23,25 @@ function labRoutes({ labService }) {
     }
   });
 
+    // PATCH /api/labs/7  { "capacity": 24 }  (admins only): a new number of seats
+  router.patch('/:id', requireUserApi, async (req, res) => {
+    try {
+      res.json({ lab: await labService.setSeats(req.user, req.params.id, req.body ?? {}) });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  // DELETE /api/labs/7  (admins only): the lab goes, and its bookings with it
+  router.delete('/:id', requireUserApi, async (req, res) => {
+    try {
+      await labService.removeLab(req.user, req.params.id);
+      res.status(204).end();
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   return router;
 }
 

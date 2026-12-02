@@ -1,5 +1,6 @@
 // The lab list: every lab with its free and taken one-hour slots on one date.
 const { AppError } = require('./errors');
+const { wholeNumber } = require('./ids');
 
 const FIRST_HOUR = 8; // first slot starts 08:00
 const LAST_HOUR = 19; // last slot starts 19:00 and ends 20:00
@@ -59,10 +60,39 @@ function createLabService({ labs, now = () => new Date(), timeZone = 'Europe/Sof
         || !Number.isInteger(lab.capacity) || lab.capacity < 1 || lab.capacity > 500) {
       throw new AppError('VALIDATION', 'Give the lab a name, a room number and a capacity from 1 to 500');
     }
-    return labs.add(lab);
+        return labs.add(lab);
   }
+
+  // AC-21: only an admin removes a lab. Its bookings, and the people in them, go with it (ON DELETE CASCADE).
+  async function removeLab(user, labId) {
+    if (user.role !== 'admin') throw new AppError('FORBIDDEN', 'Only an admin can remove a lab');
+    const id = wholeNumber(labId);
+    const lab = id === null ? undefined : await labs.remove(id);
+    if (!lab) throw new AppError('NOT_FOUND', 'Lab not found');
+    return lab;
+  }
+
+  // AC-22: only an admin changes how many seats a lab has, from 1 to 500, as for a new lab.
+  async function setSeats(user, labId, { capacity } = {}) {
+    if (user.role !== 'admin') throw new AppError('FORBIDDEN', 'Only an admin can change the seats of a lab');
+    const seats = Number(capacity);
+    if (!Number.isInteger(seats) || seats < 1 || seats > 500) {
+      throw new AppError('VALIDATION', 'Give the lab a number of seats from 1 to 500');
+    }
+    const id = wholeNumber(labId);
+    if (id === null) throw new AppError('NOT_FOUND', 'Lab not found');
+    const today = localNow(now(), timeZone);
+    // RULE AC-22: never fewer seats than a booking that has not started already uses.
+    if (seats < await labs.seatsNeeded(id, today.date, today.hour)) {
+      throw new AppError('SEATS_IN_USE', 'Some upcoming bookings in this lab need more seats than that');
+    }
+    const lab = await labs.setCapacity(id, seats);
+    if (!lab) throw new AppError('NOT_FOUND', 'Lab not found');
+    return lab;
+  }
+
   const todayDate = () => localNow(now(), timeZone).date;
-  return { listWithSlots, addLab, todayDate };
+  return { listWithSlots, addLab, removeLab, setSeats, todayDate };
 }
 
 module.exports = { createLabService, parseDate, localNow, FIRST_HOUR, LAST_HOUR };

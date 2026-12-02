@@ -18,6 +18,7 @@ const STATUS = {
   ALREADY_IN: 409,
   LAB_FULL: 409,
   SEAT_TAKEN: 409,
+  SEATS_IN_USE: 409,
 };
 
 function sign(value, secret) {
