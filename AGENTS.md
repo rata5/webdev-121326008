@@ -4,7 +4,7 @@ Read this file at the start of every session. Keep it short and correct; update 
 ## Project
 <!-- One or two sentences: what the app does and for whom. Link SPEC.md. -->
 See `SPEC.md` for goals, non-goals and acceptance criteria.
-LabBookingBg lets teachers see which university labs are free on a given day and book a one-hour slot; admins manage the labs.
+LabBookingBg lets hosts (teachers) book a university lab for a one-hour slot and choose the users in it; each user picks a numbered seat. Admins manage the labs, the hosts and the users on `/admin`.
 
 ## Commands
 <!-- How to install, run, test. Keep these exact and working. -->
