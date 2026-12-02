@@ -1,15 +1,8 @@
 const { AppError } = require('./errors');
 const { parseDate, localNow, FIRST_HOUR, LAST_HOUR } = require('./labs');
+const { wholeNumber } = require('./ids');
 
 const MAX_UPCOMING = 3;
-
-const MAX_ID = 2147483647; // the largest number a PostgreSQL INTEGER column holds
-
-// 7 or "7" -> 7. Anything else (null, "", "7.5", "seven", a number too big for an id) -> null.
-function wholeNumber(value) {
-  const n = Number.isInteger(value) ? value : typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : null;
-  return n !== null && Math.abs(n) <= MAX_ID ? n : null;
-}
 
 function createBookingService({ bookings, now = () => new Date(), timeZone = 'Europe/Sofia' }) {
   // AC-1 to AC-4, AC-18, AC-19
