@@ -12,7 +12,7 @@ const { pageRoutes } = require('./routes/pages');
 
 function createApp({ db, sessionSecret, secureCookies = false, bcryptRounds, now, modelClient = createModelClient(), google = null }) {
   const services = createServices({ db, now, bcryptRounds, modelClient });
-  const { auth, labService, bookingService, assistant } = services;
+  const { auth, labService, bookingService, assistant, participantService } = services;
 
   const app = express();
   app.disable('x-powered-by');
@@ -32,7 +32,7 @@ function createApp({ db, sessionSecret, secureCookies = false, bcryptRounds, now
   app.use(loadUser(auth, sessionSecret));
   app.use('/api/auth', authRoutes({ auth, secret: sessionSecret, secureCookies, google }));
   app.use('/api/labs', labRoutes({ labService }));
-  app.use('/api/bookings', bookingRoutes({ bookingService }));
+  app.use('/api/bookings', bookingRoutes({ bookingService, participantService }));
   app.use('/api/assistant', assistantRoutes({ assistant }));
   app.use('/', pageRoutes());
 

@@ -13,6 +13,9 @@ beforeEach(async () => {
   savedToken = process.env.MCP_TOKEN;
   process.env.MCP_TOKEN = (await services.auth.signUp({ email: 'ana@tu-sofia.bg', password: 'correct-horse' })).token;
   bob = (await services.auth.signUp({ email: 'bob@tu-sofia.bg', password: 'correct-horse' })).user;
+    // Only a host books a lab (AC-27): Ana, the user in MCP_TOKEN, and Bob are hosts.
+  await db.run("UPDATE users SET role = 'host'");
+  bob = { ...bob, role: 'host' };
   lab = (await db.one('SELECT id FROM labs ORDER BY name LIMIT 1')).id; // Computer Lab 1
 });
 afterEach(() => {
@@ -70,6 +73,14 @@ describe('AC-11 MCP tools use the same rules as the API', () => {
     for (const name of ['list_labs', 'find_free_slots', 'book_slot', 'list_my_bookings', 'cancel_booking']) {
       expect((await call(name, { date: '2026-11-02', labId: lab, hour: 9, bookingId: 1 })).isError).toBe(true);
     }
+    expect((await rowCounts(db)).bookings).toBe(0);
+  });
+});
+
+describe('AC-27 book_slot follows the host rule', () => {
+  it('AC-27 book_slot refuses a user who is not a host with "Only a host can book a lab" and adds no row', async () => {
+    await db.run("UPDATE users SET role = 'user' WHERE email = 'ana@tu-sofia.bg'");
+    expect(await call('book_slot', { labId: lab, date: '2026-11-02', hour: 11 })).toEqual({ text: 'Only a host can book a lab', isError: true });
     expect((await rowCounts(db)).bookings).toBe(0);
   });
 });

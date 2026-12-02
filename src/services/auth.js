@@ -92,4 +92,4 @@ function createAuthService({ users, sessions, now = Date.now, bcryptRounds = 10 
   return { signUp, signIn, signOut, userForToken, signInWithGoogle };
 }
 
-module.exports = { createAuthService, UNVERIFIED };
+module.exports = { createAuthService, UNVERIFIED, EMAIL };

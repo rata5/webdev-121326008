@@ -102,7 +102,7 @@ const projectTools = [
   },
   {
     name: 'book_slot',
-    description: 'Book one free slot in one lab for the signed-in user. Refuses past slots, taken slots and a 4th upcoming booking, with the same messages as the website. Use it only after the user has confirmed the lab, the date and the hour.',
+    description: 'Book one free slot in one lab for the signed-in host. Refuses a user who is not a host, past slots, taken slots and a 4th upcoming booking,',
     inputSchema: {
       type: 'object',
       properties: {

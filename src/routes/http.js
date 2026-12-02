@@ -13,7 +13,11 @@ const STATUS = {
   TOO_MANY_BOOKINGS: 409,
   CLOSED: 422,
   PAST_SLOT: 422,
+  STARTED: 422,
   TOO_MANY_ATTEMPTS: 429,
+  ALREADY_IN: 409,
+  LAB_FULL: 409,
+  SEAT_TAKEN: 409,
 };
 
 function sign(value, secret) {

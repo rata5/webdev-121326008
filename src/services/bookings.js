@@ -5,8 +5,10 @@ const { wholeNumber } = require('./ids');
 const MAX_UPCOMING = 3;
 
 function createBookingService({ bookings, now = () => new Date(), timeZone = 'Europe/Sofia' }) {
-  // AC-1 to AC-4, AC-18, AC-19
+    // AC-1 to AC-4, AC-18, AC-19, AC-27
     async function book(user, { labId, date, hour } = {}) {
+    // RULE AC-27: only a host books a lab; users join a booking when its host adds them.
+    if (user.role !== 'host') throw new AppError('FORBIDDEN', 'Only a host can book a lab');
     const lab = wholeNumber(labId);
     const start = wholeNumber(hour);
     const day = parseDate(date);

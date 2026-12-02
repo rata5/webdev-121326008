@@ -146,9 +146,10 @@ describe('AC-10 the model client', () => {
 
 describe('AC-10 over HTTP', () => {
   it('AC-10 with no GEMINI_API_KEY, POST /api/assistant/suggest shows "unavailable" and 3 free slots of the chosen day from the database', async () => {
-    const { app } = await setup(undefined, { modelClient: createModelClient({ apiKey: '' }) });
+    const { app, db } = await setup(undefined, { modelClient: createModelClient({ apiKey: '' }) });
     const agent = request.agent(app);
     await agent.post('/api/auth/signup').send({ email: 'ana@tu-sofia.bg', password: 'correct-horse' }).expect(201);
+    await db.run("UPDATE users SET role = 'host'"); // only a host books a lab (AC-27)
     const labs = await agent.get('/api/labs?date=2026-11-02').expect(200);
     const first = labs.body.labs[0];
     await agent.post('/api/bookings').send({ labId: first.id, date: '2026-11-02', hour: 8 }).expect(201);

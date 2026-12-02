@@ -16,8 +16,9 @@ beforeEach(async () => {
   ({ db } = await setup());
   service = createBookingService({ bookings: createBookingStore(db), now: mondayHalfPastTen });
   const addUser = async (email) => (await db.one("INSERT INTO users (email, password_hash) VALUES ($1, 'x') RETURNING id", [email])).id;
-  ana = { id: await addUser('ana@tu-sofia.bg'), role: 'user' };
-  bob = { id: await addUser('bob@tu-sofia.bg'), role: 'user' };
+  // Only a host books a lab (AC-27), so Ana and Bob are hosts.
+  ana = { id: await addUser('ana@tu-sofia.bg'), role: 'host' };
+  bob = { id: await addUser('bob@tu-sofia.bg'), role: 'host' };
   lab = (await db.one('SELECT id FROM labs ORDER BY name LIMIT 1')).id; // Computer Lab 1, room 1203
 });
 

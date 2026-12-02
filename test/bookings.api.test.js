@@ -10,9 +10,11 @@ beforeEach(async () => {
   lab = (await db.one('SELECT id FROM labs ORDER BY name LIMIT 1')).id; // Computer Lab 1, room 1203
 });
 
-async function signedIn(email) {
+// Only a host books a lab (AC-27), so the people in these tests are hosts unless a test says otherwise.
+async function signedIn(email, role = 'host') {
   const agent = request.agent(app);
   await agent.post('/api/auth/signup').send({ email, password: 'correct-horse' }).expect(201);
+  await db.run('UPDATE users SET role = $1 WHERE email = $2', [role, email]);
   return agent;
 }
 
@@ -174,5 +176,19 @@ describe('AC-5, AC-6, AC-17 and AC-18 cancelling over HTTP', () => {
     const res = await ana.delete('/api/bookings/9999');
     expect(res.status).toBe(404);
     expect(res.body.error).toBe('Booking not found');
+  });
+});
+
+describe('AC-27 only a host books a lab', () => {
+  it('AC-27 a user or an admin who books gets 403 "Only a host can book a lab", and no row is added', async () => {
+    const ana = await signedIn('ana@tu-sofia.bg', 'user');
+    const admin = await signedIn('admin@tu-sofia.bg', 'admin');
+    const before = await rowCounts(db);
+    for (const agent of [ana, admin]) {
+      const res = await agent.post('/api/bookings').send(slot());
+      expect(res.status).toBe(403);
+      expect(res.body.error).toBe('Only a host can book a lab');
+    }
+    expect(await rowCounts(db)).toEqual(before);
   });
 });
