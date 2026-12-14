@@ -66,7 +66,8 @@ function createParticipantService({ participants, users, now = () => new Date(),
     const booking = await bookingOr404(bookingId);
     onlyHostBeforeStart(user, booking);
     const id = wholeNumber(participantId);
-    const gone = id === null ? undefined : await participants.remove(booking.id, id);
+    if (id === null) throw new AppError('NOT_FOUND', 'This user is not in this lab');
+    const gone = await participants.remove(booking.id, id);
     if (!gone) throw new AppError('NOT_FOUND', 'This user is not in this lab');
   }
 

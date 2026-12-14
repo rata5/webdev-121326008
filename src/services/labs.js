@@ -67,7 +67,8 @@ function createLabService({ labs, now = () => new Date(), timeZone = 'Europe/Sof
   async function removeLab(user, labId) {
     if (user.role !== 'admin') throw new AppError('FORBIDDEN', 'Only an admin can remove a lab');
     const id = wholeNumber(labId);
-    const lab = id === null ? undefined : await labs.remove(id);
+    if (id === null) throw new AppError('NOT_FOUND', 'Lab not found');
+    const lab = await labs.remove(id);
     if (!lab) throw new AppError('NOT_FOUND', 'Lab not found');
     return lab;
   }
